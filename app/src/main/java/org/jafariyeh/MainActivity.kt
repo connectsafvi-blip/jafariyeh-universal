@@ -217,21 +217,93 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
-    private fun updateClock() {
+   private fun updateClock() {
 
-        val now = Date()
+    val now = java.util.Calendar.getInstance()
 
-        val timeFormat = SimpleDateFormat(
-            "HH:mm:ss", Locale.getDefault()
-        )
+    val hour = now.get(java.util.Calendar.HOUR_OF_DAY)
+    val minute = now.get(java.util.Calendar.MINUTE)
+    val second = now.get(java.util.Calendar.SECOND)
 
-        val dateFormat = SimpleDateFormat(
-            "EEEE, dd MMMM yyyy", Locale.getDefault()
-        )
+    var quarter = ""
+    var quadransHour = 0
 
-        clockText.text = timeFormat.format(now)
-        dateText.text = dateFormat.format(now)
+    when (hour) {
+
+        18 -> {
+            quarter = "IV"
+            quadransHour = 6
+        }
+
+        19, 20, 21, 22, 23 -> {
+            quarter = "I"
+            quadransHour = hour - 18
+        }
+
+        0 -> {
+            quarter = "I"
+            quadransHour = 6
+        }
+
+        in 1..5 -> {
+            quarter = "II"
+            quadransHour = hour
+        }
+
+        6 -> {
+            quarter = "II"
+            quadransHour = 6
+        }
+
+        in 7..11 -> {
+            quarter = "III"
+            quadransHour = hour - 6
+        }
+
+        12 -> {
+            quarter = "III"
+            quadransHour = 6
+        }
+
+        in 13..17 -> {
+            quarter = "IV"
+            quadransHour = hour - 12
+        }
     }
+
+    fun persianDigits(value: Int, length: Int = 1): String {
+        return value.toString()
+            .padStart(length, '0')
+            .map {
+                when (it) {
+                    '0' -> '۰'
+                    '1' -> '۱'
+                    '2' -> '۲'
+                    '3' -> '۳'
+                    '4' -> '۴'
+                    '5' -> '۵'
+                    '6' -> '۶'
+                    '7' -> '۷'
+                    '8' -> '۸'
+                    '9' -> '۹'
+                    else -> it
+                }
+            }.joinToString("")
+    }
+
+    clockText.text =
+        "$quarter : ${persianDigits(quadransHour)} : " +
+        "${persianDigits(minute, 2)} : ${persianDigits(second, 2)}"
+
+    val dateFormat = java.text.SimpleDateFormat(
+        "EEEE, dd MMMM yyyy",
+        java.util.Locale.getDefault()
+    )
+
+    dateText.text = dateFormat.format(now.time)
+
+    dial.setTemporalTime(quadransHour, minute, second)
+}
 
     override fun onDestroy() {
         handler.removeCallbacks(clockUpdater)
@@ -251,6 +323,17 @@ class MainActivity : Activity() {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
         private var mode = "ASTROLABE"
+        private var handAngle = -90f
+
+fun setTemporalTime(hour: Int, minute: Int, second: Int) {
+
+    val elapsedHours =
+        (hour % 6) + minute / 60f + second / 3600f
+
+    handAngle = -90f + elapsedHours * 60f
+
+    invalidate()
+}
 
         fun setMode(newMode: String) {
             mode = newMode
@@ -426,7 +509,27 @@ class MainActivity : Activity() {
                 cy + radius * 0.40f,
                 paint
             )
+// QUADRANS VI MOVING HAND
 
+val handRadians = Math.toRadians(handAngle.toDouble())
+
+val handLength = radius * 0.52f
+
+val handX = cx +
+    handLength * kotlin.math.cos(handRadians).toFloat()
+
+val handY = cy +
+    handLength * kotlin.math.sin(handRadians).toFloat()
+
+paint.style = Paint.Style.STROKE
+paint.color = gold
+paint.strokeWidth = 3f
+
+canvas.drawLine(
+    cx, cy,
+    handX, handY,
+    paint
+)
             // CENTRE POINT
 
             paint.color = gold
