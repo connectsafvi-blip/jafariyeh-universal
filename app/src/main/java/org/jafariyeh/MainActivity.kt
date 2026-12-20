@@ -8,8 +8,7 @@ import android.view.View
 import android.widget.*
 
 class MainActivity : Activity() {
-
-    private val background = Color.rgb(9, 31, 35)
+    private val appBackgroundColor = Color.rgb(9, 31, 35)
     private val gold = Color.rgb(224, 181, 91)
     private val cream = Color.rgb(235, 225, 200)
 
@@ -32,7 +31,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(28, 32, 28, 32)
-            setBackgroundColor(background)
+            setBackgroundColor(this@MainActivity.appBackgroundColor)
         }
 
         val title = TextView(this).apply {
@@ -63,7 +62,7 @@ class MainActivity : Activity() {
                 text = module
                 textSize = 14f
                 setTextColor(gold)
-                setBackgroundColor(Color.rgb(20, 52, 55))
+                setBackgroundColor(this@MainActivity.appBackgroundColor)
                 setOnClickListener {
                     showModule(module)
                 }
