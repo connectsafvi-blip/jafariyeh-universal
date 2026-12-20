@@ -84,7 +84,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(24, 24, 24, 24)
-            setBackgroundColor(background)
+            setBackgroundColor(this@MainActivity.appBackgroundColor)
         }
 
         val heading = TextView(this).apply {
