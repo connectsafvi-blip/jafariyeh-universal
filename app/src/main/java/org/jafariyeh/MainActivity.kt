@@ -1,5 +1,9 @@
 package org.jafariyeh
-
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.MapLibreMap
 import android.app.Activity
 import android.os.Bundle
 import android.os.Handler
@@ -35,6 +39,16 @@ class MainActivity : Activity() {
     private lateinit var dial: InstrumentDial
 
     private var selectedMode = "ASTROLABE"
+    // ATLAS — MapLibre
+private var mapView: MapView? = null
+private var atlasMap: MapLibreMap? = null
+
+// Preserve the distinction between GPS and manually selected map location
+private var manualLocationSelected = false
+
+private var gpsLatitude = 34.08
+private var gpsLongitude = 74.83
+private var gpsAltitude = 0.0
 // OBSERVER LOCATION
 
 private lateinit var locationManager: LocationManager
@@ -84,13 +98,72 @@ private val locationListener = LocationListener { location ->
         "ATLAS",
         "NAV"
     )
+// ATLAS — CREATE MAP
+private fun createAtlasMap() {
 
+    MapLibre.getInstance(this)
+
+    mapView = MapView(this)
+
+    mapView?.onCreate(null)
+
+    // Place the map in the same screen area as the instrument dial
+
+val parent = dial.parent as android.view.ViewGroup
+val dialIndex = parent.indexOfChild(dial)
+
+mapView?.visibility = View.GONE
+
+parent.addView(
+    mapView,
+    dialIndex + 1,
+    LinearLayout.LayoutParams(
+        -1,
+        0,
+        1f
+    ).apply {
+        topMargin = dp(4)
+        bottomMargin = dp(4)
+    }
+)
+
+    mapView?.getMapAsync { map ->
+
+        atlasMap = map
+
+        map.setStyle(
+            "https://tiles.openfreemap.org/styles/liberty"
+        ) {
+
+            map.cameraPosition = CameraPosition.Builder()
+                .target(
+                    LatLng(
+                        observerLatitude,
+                        observerLongitude
+                    )
+                )
+                .zoom(5.0)
+                .build()
+
+            map.addOnMapClickListener { point ->
+
+                observerLatitude = point.latitude
+                observerLongitude = point.longitude
+
+                updateClock()
+
+                true
+            }
+        }
+    }
+}
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = deepTeal
         window.navigationBarColor = deepTeal
 
         createInterface()
+        createAtlasMap()
         locationManager =
     getSystemService(LOCATION_SERVICE) as LocationManager
         updateClock()
@@ -256,7 +329,15 @@ locationPanel.addView(altitudeText, LinearLayout.LayoutParams(
 
                 setOnClickListener {
                     selectedMode = mode
-                    dial.setMode(mode)
+
+if (mode == "ATLAS") {
+    dial.visibility = View.GONE
+    mapView?.visibility = View.VISIBLE
+} else {
+    mapView?.visibility = View.GONE
+    dial.visibility = View.VISIBLE
+    dial.setMode(mode)
+}
                 }
             }
 
