@@ -26,7 +26,8 @@ import android.widget.TextView
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
+import kotlin.math.cos
+import kotlin.math.sin
 class MainActivity : Activity() {
 
     private val deepTeal = Color.rgb(9, 31, 35)
