@@ -4,6 +4,11 @@ import android.app.Activity
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.Manifest
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -30,7 +35,39 @@ class MainActivity : Activity() {
     private lateinit var dial: InstrumentDial
 
     private var selectedMode = "ASTROLABE"
+// OBSERVER LOCATION
 
+private lateinit var locationManager: LocationManager
+
+private var observerLatitude = 34.08
+private var observerLongitude = 74.83
+private var observerAltitude = 0.0
+private var hasGpsFix = false
+private var hasAltitudeFix = false
+private lateinit var latitudeText: TextView
+private lateinit var longitudeText: TextView
+private lateinit var altitudeText: TextView 
+
+private val locationPermissionRequestCode = 1001
+    // GPS LOCATION LISTENER
+
+private val locationListener = LocationListener { location ->
+
+    observerLatitude = location.latitude
+    observerLongitude = location.longitude
+    hasGpsFix = true
+    if (location.hasAltitude()) {
+    observerAltitude = location.altitude
+    hasAltitudeFix = true
+} else {
+    observerAltitude = 0.0
+    hasAltitudeFix = false
+}
+
+    runOnUiThread {
+        updateClock()
+    }
+}
     private val handler = Handler(Looper.getMainLooper())
 
     private val clockUpdater = object : Runnable {
@@ -54,8 +91,11 @@ class MainActivity : Activity() {
         window.navigationBarColor = deepTeal
 
         createInterface()
+        locationManager =
+    getSystemService(LOCATION_SERVICE) as LocationManager
         updateClock()
         handler.post(clockUpdater)
+        checkLocationPermission()
     }
 
     private fun dp(value: Int): Int {
@@ -157,27 +197,42 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.rgb(17, 44, 46))
         }
 
-        val locationInfo = listOf(
-            "LATITUDE\n34.08° N",
-            "LONGITUDE\n74.83° E",
-            "ALTITUDE\nGPS PENDING"
-        )
+        latitudeText = TextView(this).apply {
+    text = "LATITUDE\n34.08° N"
+    textSize = 10f
+    setTextColor(cream)
+    gravity = Gravity.CENTER
+    setLineSpacing(dp(3).toFloat(), 1f)
+}
 
-        locationInfo.forEach { info ->
+longitudeText = TextView(this).apply {
+    text = "LONGITUDE\n74.83° E"
+    textSize = 10f
+    setTextColor(cream)
+    gravity = Gravity.CENTER
+    setLineSpacing(dp(3).toFloat(), 1f)
+}
 
-            val item = TextView(this).apply {
-                text = info
-                textSize = 10f
-                setTextColor(cream)
-                gravity = Gravity.CENTER
-                setLineSpacing(dp(3).toFloat(), 1f)
-            }
+altitudeText = TextView(this).apply {
+    text = "ALTITUDE\nGPS PENDING"
+    textSize = 10f
+    setTextColor(cream)
+    gravity = Gravity.CENTER
+    setLineSpacing(dp(3).toFloat(), 1f)
+}
 
-            locationPanel.addView(item, LinearLayout.LayoutParams(
-                0, dp(49), 1f
-            ))
-        }
+locationPanel.addView(latitudeText, LinearLayout.LayoutParams(
+    0, dp(49), 1f
+))
 
+locationPanel.addView(longitudeText, LinearLayout.LayoutParams(
+    0, dp(49), 1f
+))
+
+locationPanel.addView(altitudeText, LinearLayout.LayoutParams(
+    0, dp(49), 1f
+))
+    
         root.addView(locationPanel, LinearLayout.LayoutParams(
             -1, dp(49)
         ))
@@ -598,9 +653,46 @@ private fun calculateLunarPosition(
         waxing = waxing
     )
 }
+private fun refreshLocationDisplay() {
 
+    val latitudeDirection =
+        if (observerLatitude >= 0) "N" else "S"
+
+    val longitudeDirection =
+        if (observerLongitude >= 0) "E" else "W"
+
+    val gpsStatus =
+        if (hasGpsFix) "" else " (FALLBACK)"
+
+    latitudeText.text = String.format(
+        Locale.US,
+        "LATITUDE\n%.4f° %s%s",
+        kotlin.math.abs(observerLatitude),
+        latitudeDirection,
+        gpsStatus
+    )
+
+    longitudeText.text = String.format(
+        Locale.US,
+        "LONGITUDE\n%.4f° %s%s",
+        kotlin.math.abs(observerLongitude),
+        longitudeDirection,
+        gpsStatus
+    )
+
+    altitudeText.text =
+        if (hasGpsFix) {
+            String.format(
+                Locale.US,
+                "ALTITUDE\n%.1f m",
+                observerAltitude
+            )
+        } else {
+            "ALTITUDE\nGPS PENDING"
+        }
+}
    private fun updateClock() {
-
+    refreshLocationDisplay()
     val now = java.util.Calendar.getInstance()
 
     val hour = now.get(java.util.Calendar.HOUR_OF_DAY)
@@ -687,16 +779,16 @@ private fun calculateLunarPosition(
     dial.setTemporalTime(quadransHour, minute, second)
     dial.setObservationContext(
     now.timeInMillis,
-    34.08,
-    74.83
+    observerLatitude,
+    observerLongitude
 )
 
 // UPDATE SOLAR POSITION
 
 val solar = calculateSolarPosition(
     now.timeInMillis,
-    34.08,
-    74.83
+    observerLatitude,
+    observerLongitude
 )
 
 dial.setSolarPosition(solar)
@@ -705,15 +797,107 @@ dial.setSolarPosition(solar)
 
 val lunar = calculateLunarPosition(
     now.timeInMillis,
-    34.08,
-    74.83
+    observerLatitude,
+    observerLongitude
 )
-
 dial.setLunarPosition(lunar)
 }
+   private fun startLocationUpdates() {
 
+    val fineGranted =
+        checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED
+
+    val coarseGranted =
+        checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED
+
+    if (!fineGranted && !coarseGranted) return
+
+    try {
+
+        val providers = mutableListOf<String>()
+
+        if (fineGranted &&
+            locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+        ) {
+            providers.add(LocationManager.GPS_PROVIDER)
+        }
+
+        if (coarseGranted &&
+            locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+        ) {
+            providers.add(LocationManager.NETWORK_PROVIDER)
+        }
+
+        for (provider in providers) {
+
+            val lastLocation =
+                locationManager.getLastKnownLocation(provider)
+
+            if (lastLocation != null) {
+                locationListener.onLocationChanged(lastLocation)
+            }
+
+            locationManager.requestLocationUpdates(
+                provider,
+                5000L,
+                5f,
+                locationListener
+            )
+        }
+
+    } catch (e: SecurityException) {
+        e.printStackTrace()
+    }
+}
+   override fun onRequestPermissionsResult(
+    requestCode: Int,
+    permissions: Array<out String>,
+    grantResults: IntArray
+) {
+    super.onRequestPermissionsResult(
+        requestCode,
+        permissions,
+        grantResults
+    )
+
+    if (requestCode == locationPermissionRequestCode) {
+
+        val granted = grantResults.any {
+            it == PackageManager.PERMISSION_GRANTED
+        }
+
+        if (granted) {
+            startLocationUpdates()
+        }
+    }
+}
+private fun checkLocationPermission() {
+
+    val fineGranted =
+        checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED
+
+    val coarseGranted =
+        checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED
+
+    if (fineGranted || coarseGranted) {
+        startLocationUpdates()
+    } else {
+        requestPermissions(
+            arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ),
+            locationPermissionRequestCode
+        )
+    }
+}
 override fun onDestroy() {
     handler.removeCallbacks(clockUpdater)
+    locationManager.removeUpdates(locationListener)
     super.onDestroy()
 }
     // CENTRAL CELESTIAL INSTRUMENT
