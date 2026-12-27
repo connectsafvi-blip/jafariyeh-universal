@@ -897,6 +897,14 @@ val lunar = calculateLunarPosition(
 )
 dial.setLunarPosition(lunar)
 }
+   dial.setNavigationData(
+    compassHeading,
+    calculateQiblaBearing(
+        observerLatitude,
+        observerLongitude
+    ),
+    compassAvailable
+)
    private fun startLocationUpdates() {
 
     val fineGranted =
@@ -993,6 +1001,7 @@ private fun checkLocationPermission() {
 override fun onDestroy() {
     handler.removeCallbacks(clockUpdater)
     locationManager.removeUpdates(locationListener)
+    mapView?.onDestroy()
     super.onDestroy()
 }
 private fun calculateQiblaBearing(
@@ -1153,7 +1162,20 @@ override fun onPause() {
     ) : View(context) {
 
       private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+private var navigationHeading = 0.0
+private var qiblaBearing = 0.0
+private var navigationSensorAvailable = false
 
+fun setNavigationData(
+    heading: Double,
+    qibla: Double,
+    available: Boolean
+) {
+    navigationHeading = heading
+    qiblaBearing = qibla
+    navigationSensorAvailable = available
+    invalidate()
+}
 private var mode = "ASTROLABE"
         // SOLAR POSITION DATA
 
@@ -1858,7 +1880,166 @@ val horizontal = equatorialToHorizontal(
             mode = newMode
             invalidate()
         }
+private fun drawNavigation(
+    canvas: Canvas,
+    cx: Float,
+    cy: Float,
+    radius: Float
+) {
+    val compassPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
+    compassPaint.style = Paint.Style.STROKE
+    compassPaint.strokeWidth = 2f
+    compassPaint.color = Color.rgb(224, 181, 91)
+
+    // Outer compass circle
+    canvas.drawCircle(
+        cx,
+        cy,
+        radius * 0.82f,
+        compassPaint
+    )
+
+    // Inner compass circle
+    canvas.drawCircle(
+        cx,
+        cy,
+        radius * 0.72f,
+        compassPaint
+    )
+
+    // Rotate compass according to device heading
+    canvas.save()
+    canvas.rotate(
+        -navigationHeading.toFloat(),
+        cx,
+        cy
+    )
+
+    // Compass markings
+    for (i in 0 until 360 step 5) {
+
+        val angle = Math.toRadians(i.toDouble())
+
+        val major = i % 30 == 0
+
+        val innerRadius =
+            if (major) radius * 0.70f
+            else radius * 0.76f
+
+        val outerRadius = radius * 0.82f
+
+        val x1 = cx + kotlin.math.sin(angle).toFloat() * innerRadius
+        val y1 = cy - kotlin.math.cos(angle).toFloat() * innerRadius
+
+        val x2 = cx + kotlin.math.sin(angle).toFloat() * outerRadius
+        val y2 = cy - kotlin.math.cos(angle).toFloat() * outerRadius
+
+        compassPaint.strokeWidth =
+            if (major) 3f else 1.2f
+
+        canvas.drawLine(
+            x1,
+            y1,
+            x2,
+            y2,
+            compassPaint
+        )
+    }
+
+    // Cardinal directions
+    compassPaint.style = Paint.Style.FILL
+    compassPaint.textAlign = Paint.Align.CENTER
+    compassPaint.textSize = radius * 0.10f
+    compassPaint.typeface = Typeface.DEFAULT_BOLD
+
+    val directions = listOf(
+        "N" to 0,
+        "E" to 90,
+        "S" to 180,
+        "W" to 270
+    )
+
+    for ((label, degree) in directions) {
+
+        val angle = Math.toRadians(degree.toDouble())
+
+        val x = cx +
+            kotlin.math.sin(angle).toFloat() * radius * 0.61f
+
+        val y = cy -
+            kotlin.math.cos(angle).toFloat() * radius * 0.61f
+
+        canvas.drawText(
+            label,
+            x,
+            y + radius * 0.035f,
+            compassPaint
+        )
+    }
+
+    // Qibla direction
+    val qiblaAngle = Math.toRadians(qiblaBearing)
+
+    val qiblaX = cx +
+        kotlin.math.sin(qiblaAngle).toFloat() * radius * 0.68f
+
+    val qiblaY = cy -
+        kotlin.math.cos(qiblaAngle).toFloat() * radius * 0.68f
+
+    compassPaint.color = Color.rgb(224, 181, 91)
+    compassPaint.strokeWidth = 5f
+
+    canvas.drawLine(
+        cx,
+        cy,
+        qiblaX,
+        qiblaY,
+        compassPaint
+    )
+
+    canvas.restore()
+
+    // Centre point
+    compassPaint.color = Color.WHITE
+    canvas.drawCircle(
+        cx,
+        cy,
+        radius * 0.035f,
+        compassPaint
+    )
+
+    // Heading information
+    compassPaint.color = Color.WHITE
+    compassPaint.textAlign = Paint.Align.CENTER
+    compassPaint.textSize = radius * 0.10f
+
+    canvas.drawText(
+        "HEADING: ${navigationHeading.toInt()}°",
+        cx,
+        cy + radius * 1.02f,
+        compassPaint
+    )
+
+    canvas.drawText(
+        "QIBLA: ${qiblaBearing.toInt()}°",
+        cx,
+        cy + radius * 1.16f,
+        compassPaint
+    )
+
+    compassPaint.textSize = radius * 0.075f
+
+    canvas.drawText(
+        if (navigationSensorAvailable)
+            "COMPASS ACTIVE"
+        else
+            "COMPASS UNAVAILABLE",
+        cx,
+        cy + radius * 1.29f,
+        compassPaint
+    )
+}
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
 
@@ -1964,8 +2145,7 @@ if (mode == "ASTROLABE" || mode == "SKY") {
         cy,
         radius
     )
-}
-if (mode != "ASTROLABE") {
+}if (mode != "ASTROLABE" && mode != "NAV") {
             // CENTRAL CROSS
 
             paint.color = muted
@@ -2248,7 +2428,14 @@ if (mode == "ASTROLABE") {
         )
     }
 }
-
+if (mode == "NAV") {
+    drawNavigation(
+        canvas,
+        cx,
+        cy,
+        radius
+    )
+}
             // CENTRE POINT
 
             paint.color = gold
