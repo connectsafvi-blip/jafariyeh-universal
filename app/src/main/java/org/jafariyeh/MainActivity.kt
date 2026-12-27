@@ -896,8 +896,10 @@ val lunar = calculateLunarPosition(
     observerLongitude
 )
 dial.setLunarPosition(lunar)
-}
-   dial.setNavigationData(
+
+// UPDATE NAVIGATION DATA
+
+dial.setNavigationData(
     compassHeading,
     calculateQiblaBearing(
         observerLatitude,
@@ -905,7 +907,9 @@ dial.setLunarPosition(lunar)
     ),
     compassAvailable
 )
-   private fun startLocationUpdates() {
+}
+
+private fun startLocationUpdates() {
 
     val fineGranted =
         checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
@@ -1951,7 +1955,7 @@ private fun drawNavigation(
     compassPaint.style = Paint.Style.FILL
     compassPaint.textAlign = Paint.Align.CENTER
     compassPaint.textSize = radius * 0.10f
-    compassPaint.typeface = Typeface.DEFAULT_BOLD
+    compassPaint.typeface = android.graphics.Typeface.DEFAULT_BOLD
 
     val directions = listOf(
         "N" to 0,
