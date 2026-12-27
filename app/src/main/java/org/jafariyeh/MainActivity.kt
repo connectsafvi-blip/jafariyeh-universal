@@ -1789,7 +1789,7 @@ val horizontal = equatorialToHorizontal(
             }
 // ASTROLABE CELESTIAL COORDINATE SYSTEM
 
-if (mode == "ASTROLABE") {
+if (mode == "ASTROLABE" || mode == "SKY") {
 
     drawCoordinateSystem(
         canvas,
@@ -1797,12 +1797,13 @@ if (mode == "ASTROLABE") {
         cy,
         radius
     )
-      drawStarField(
+
+    drawStarField(
         canvas,
         cx,
         cy,
         radius
-    )  
+    )
 }
 if (mode != "ASTROLABE") {
             // CENTRAL CROSS
