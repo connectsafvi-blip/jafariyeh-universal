@@ -2149,7 +2149,8 @@ if (mode == "ASTROLABE" || mode == "SKY") {
         cy,
         radius
     )
-}if (mode != "ASTROLABE" && mode != "NAV") {
+}
+            if (mode != "ASTROLABE" && mode != "NAV") {
             // CENTRAL CROSS
 
             paint.color = muted
