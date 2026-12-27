@@ -13,6 +13,10 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -28,7 +32,16 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
-class MainActivity : Activity() {
+class MainActivity : Activity(), SensorEventListener{
+    // NAVIGATION SENSOR
+
+private lateinit var sensorManager: SensorManager
+
+private var rotationSensor: Sensor? = null
+
+private var compassHeading = 0.0
+
+private var compassAvailable = false
 
     private val deepTeal = Color.rgb(9, 31, 35)
     private val gold = Color.rgb(224, 181, 91)
