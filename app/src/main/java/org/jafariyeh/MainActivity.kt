@@ -995,6 +995,153 @@ override fun onDestroy() {
     locationManager.removeUpdates(locationListener)
     super.onDestroy()
 }
+private fun calculateQiblaBearing(
+    latitude: Double,
+    longitude: Double
+): Double {
+
+    val kaabaLatitude = Math.toRadians(21.4225)
+    val kaabaLongitude = Math.toRadians(39.8262)
+
+    val userLatitude = Math.toRadians(latitude)
+    val userLongitude = Math.toRadians(longitude)
+
+    val deltaLongitude = kaabaLongitude - userLongitude
+
+    val y = kotlin.math.sin(deltaLongitude)
+
+    val x =
+        kotlin.math.cos(userLatitude) * kotlin.math.tan(kaabaLatitude) -
+        kotlin.math.sin(userLatitude) * kotlin.math.cos(deltaLongitude)
+
+    return (
+        (Math.toDegrees(Math.atan2(y, x)) + 360.0) % 360.0
+    )
+}
+override fun onSensorChanged(event: SensorEvent?) {
+
+    if (event == null) return
+
+    if (event.sensor.type == Sensor.TYPE_ROTATION_VECTOR) {
+
+        val rotationMatrix = FloatArray(9)
+
+        SensorManager.getRotationMatrixFromVector(
+            rotationMatrix,
+            event.values
+        )
+
+        val remappedMatrix = FloatArray(9)
+
+        val rotation = windowManager.defaultDisplay.rotation
+
+        val remapped = when (rotation) {
+
+            android.view.Surface.ROTATION_90 ->
+                SensorManager.remapCoordinateSystem(
+                    rotationMatrix,
+                    SensorManager.AXIS_Y,
+                    SensorManager.AXIS_MINUS_X,
+                    remappedMatrix
+                )
+
+            android.view.Surface.ROTATION_180 ->
+                SensorManager.remapCoordinateSystem(
+                    rotationMatrix,
+                    SensorManager.AXIS_MINUS_X,
+                    SensorManager.AXIS_MINUS_Y,
+                    remappedMatrix
+                )
+
+            android.view.Surface.ROTATION_270 ->
+                SensorManager.remapCoordinateSystem(
+                    rotationMatrix,
+                    SensorManager.AXIS_MINUS_Y,
+                    SensorManager.AXIS_X,
+                    remappedMatrix
+                )
+
+            else -> {
+                rotationMatrix.copyInto(remappedMatrix)
+                true
+            }
+        }
+
+        if (!remapped) return
+
+        val orientation = FloatArray(3)
+
+        SensorManager.getOrientation(
+            remappedMatrix,
+            orientation
+        )
+
+        compassHeading =
+            (Math.toDegrees(orientation[0].toDouble()) + 360.0) % 360.0
+
+        compassAvailable = true
+
+        val qibla = calculateQiblaBearing(
+            observerLatitude,
+            observerLongitude
+        )
+
+        dial.setNavigationData(
+            compassHeading,
+            qibla,
+            compassAvailable
+        )
+    }
+}
+
+override fun onAccuracyChanged(
+    sensor: Sensor?,
+    accuracy: Int
+) {
+    // No additional action required.
+}
+override fun onResume() {
+    super.onResume()
+
+    sensorManager =
+        getSystemService(SENSOR_SERVICE) as SensorManager
+
+    rotationSensor = sensorManager.getDefaultSensor(
+        Sensor.TYPE_ROTATION_VECTOR
+    )
+
+    compassAvailable = rotationSensor != null
+
+    rotationSensor?.let {
+        sensorManager.registerListener(
+            this,
+            it,
+            SensorManager.SENSOR_DELAY_UI
+        )
+    }
+
+    mapView?.onResume()
+
+    dial.setNavigationData(
+        compassHeading,
+        calculateQiblaBearing(
+            observerLatitude,
+            observerLongitude
+        ),
+        compassAvailable
+    )
+}
+
+override fun onPause() {
+
+    if (::sensorManager.isInitialized) {
+        sensorManager.unregisterListener(this)
+    }
+
+    mapView?.onPause()
+
+    super.onPause()
+}
     // CENTRAL CELESTIAL INSTRUMENT
 
     private class InstrumentDial(
